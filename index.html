@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>キャラ名ジェネレータ — アプリ工場 #217</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  @keyframes popIn { 0% { opacity:0; transform:scale(0.8) translateY(8px); } 70% { transform:scale(1.05) translateY(-2px); } 100% { opacity:1; transform:scale(1) translateY(0); } }
+  @keyframes shimmer { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+  .pop-in { animation: popIn 0.3s cubic-bezier(.2,.8,.2,1) both; }
+  .shimmer { animation: shimmer 1s ease-in-out infinite; }
+  .name-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(168,85,247,0.2); }
+  :focus-visible { outline: 3px solid rgba(168,85,247,0.5); outline-offset: 2px; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 via-fuchsia-50 to-pink-50 min-h-screen">
+
+<header class="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-pink-600 text-white shadow-xl">
+  <div class="max-w-4xl mx-auto px-6 py-10">
+    <div class="flex items-center gap-3 mb-3">
+      <span class="text-4xl">🧙</span>
+      <span class="text-sm bg-white/20 px-3 py-1 rounded-full">アプリ工場 #217</span>
+    </div>
+    <h1 class="text-4xl md:text-5xl font-bold mb-2">キャラ名ジェネレータ</h1>
+    <p class="text-purple-100 text-lg">戦国武将風・カナファンタジー・英字CVスタイルで10名を一括生成</p>
+  </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 py-8 space-y-6">
+
+  <!-- 設定パネル -->
+  <section class="bg-white rounded-2xl shadow-lg p-6">
+    <h2 class="text-lg font-bold text-slate-700 mb-5">⚙️ 生成設定</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-semibold text-slate-600 mb-2">🎭 スタイル</label>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="style" value="sengoku" checked class="accent-purple-600"> <span class="text-sm text-slate-700">⚔️ 戦国武将風</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="style" value="fantasy" class="accent-purple-600"> <span class="text-sm text-slate-700">🌟 カナ ファンタジー風</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="style" value="cv" class="accent-purple-600"> <span class="text-sm text-slate-700">💼 英字（CV）</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-slate-600 mb-2">⚧ 性別</label>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="gender" value="male" checked class="accent-fuchsia-600"> <span class="text-sm text-slate-700">♂ 男性</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="gender" value="female" class="accent-fuchsia-600"> <span class="text-sm text-slate-700">♀ 女性</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="gender" value="neutral" class="accent-fuchsia-600"> <span class="text-sm text-slate-700">⚧ 中性</span>
+          </label>
+        </div>
+      </div>
+      <div class="flex flex-col justify-end">
+        <button onclick="generateNames()"
+          class="w-full bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white font-bold py-4 rounded-xl shadow-lg hover:from-purple-500 hover:to-fuchsia-500 active:scale-95 transition-all text-lg"
+          aria-label="名前を10件生成">
+          ✨ 10名を生成
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 生成結果 -->
+  <section aria-label="生成された名前">
+    <div id="generatedNames" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+  </section>
+
+  <!-- お気に入り -->
+  <section class="bg-white rounded-2xl shadow-lg p-6" aria-label="お気に入り">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold text-slate-700">⭐ お気に入り</h2>
+      <button onclick="clearFavorites()" class="text-xs text-slate-400 hover:text-red-500 transition" aria-label="お気に入りをクリア">クリア</button>
+    </div>
+    <div id="favoritesList" class="space-y-2"></div>
+    <button onclick="copyFavorites()" id="copyBtn"
+      class="hidden mt-4 w-full bg-slate-100 text-slate-700 font-semibold py-2 rounded-xl hover:bg-slate-200 transition text-sm">
+      📋 お気に入りをコピー
+    </button>
+  </section>
+
+</main>
+
+<script>
+const STORAGE_KEY = 'app-factory-random-name-jp-v1';
+
+const DATA = {
+  sengoku: {
+    male: {
+      surnames: ['織田','豊臣','徳川','武田','上杉','毛利','島津','伊達','真田','北条','今川','浅井','朝倉','斎藤','明智','柴田','池田','黒田','福島','加藤','細川','山内','鍋島','前田','長宗我部','立花','大谷','石田','宇喜多','小早川'],
+      firstnames: ['信長','秀吉','家康','信玄','謙信','元就','義久','政宗','昌幸','氏康','義元','長政','宗滴','道三','光秀','勝家','恒興','孝高','正則','清正','幽斎','一豊','直茂','利家','元親','宗茂','吉継','三成','秀家','隆景']
+    },
+    female: {
+      surnames: ['お市','淀','茶々','松','細川','春日','朝日','旭','於','小督','京極','お江','小松','蓮','梅','桔梗','牡丹','楓','菊','椿'],
+      firstnames: ['の方','姫','御前','殿','どの','子','麗','雅','妙','良','貴','乃','江','桃','桜','梅','菊','椿','楓','霞']
+    },
+    neutral: {
+      surnames: ['三好','今川','六角','浦上','赤松','別所','別府','荒木','尼子','大内','阿蘇','菊池','少弐','大友','龍造寺','相良','伊東','佐伯','秋月','筑後'],
+      firstnames: ['長秀','長慶','氏真','義賢','晴政','政景','村重','村重','久幸','義隆','護国','義武','頼尚','義鑑','隆信','義陽','義祐','宗亀','政種','義親']
+    }
+  },
+  fantasy: {
+    male: {
+      surnames: ['アルス','ゼフィ','カイオス','リオン','ノヴァ','ドラグ','フェンリル','エクス','バルド','サグラ','ウルズ','ヴァルハ','トールン','ミスト','ライン','クロス','フレア','ダーク','ストーン','ブレイン'],
+      firstnames: ['レオン','アクセル','ライト','ゼロス','ファン','グラン','アルト','ベルン','シグナス','ルーク','ハーツ','フォルト','ネクサス','ダリウス','エルガ','ストライク','フォース','テミス','リオス','ナヴィス']
+    },
+    female: {
+      surnames: ['エルフィ','アリア','セラ','ミリア','フィオナ','ルーナ','シルヴィア','イリス','フェリア','エヴェリン','ナターリア','ソフィア','ミレイア','セレネ','ヴィオラ','アリシア','エスメ','ユーリア','ティアラ','レーネ'],
+      firstnames: ['ハート','ソウル','ルーン','ウィング','スター','ブルーム','ミスト','フロスト','ドーン','ライト','グレイス','プリズム','ヴェール','オーロラ','エクリプス','テンペスト','フォルテ','ドリア','ノクテ','クレア']
+    },
+    neutral: {
+      surnames: ['アズ','エル','カル','シン','テル','ネル','フィル','ミル','ユル','レル','アン','エン','カン','シン','テン','ネン','フィン','ミン','ユン','レン'],
+      firstnames: ['フェア','グラン','ライズ','ノヴァ','フォルス','ダウン','ブリーズ','ストーム','フレイム','フロスト','シャイン','ダーク','ライト','ヴォイド','エコー','シャドウ','フレア','パルス','ウェーブ','ブラスト']
+    }
+  },
+  cv: {
+    male: {
+      surnames: ['Tanaka','Suzuki','Sato','Yamamoto','Watanabe','Ito','Kobayashi','Kato','Yoshida','Yamada','Hayashi','Nakamura','Abe','Inoue','Kimura','Matsumoto','Fujiwara','Okamoto','Shimizu','Ogawa'],
+      firstnames: ['Hiroshi','Kenji','Takashi','Yusuke','Daisuke','Shinya','Ryota','Kaito','Haruki','Shunsuke','Tatsuya','Kenta','Naoki','Daiki','Taro','Jiro','Saburo','Akira','Isao','Satoshi']
+    },
+    female: {
+      surnames: ['Nakamura','Ito','Watanabe','Yamamoto','Sato','Tanaka','Kobayashi','Kato','Hayashi','Kimura','Matsumoto','Inoue','Yoshida','Abe','Shimizu','Fujiwara','Okamoto','Ogawa','Morita','Nishimura'],
+      firstnames: ['Yuki','Haruka','Sakura','Mio','Aoi','Nana','Rina','Miyu','Yuna','Hana','Saki','Mai','Ai','Emi','Yui','Kana','Miki','Natsuki','Asuka','Tomomi']
+    },
+    neutral: {
+      surnames: ['Aoki','Fujii','Endo','Nakata','Maeda','Sugawara','Ueda','Mori','Hasegawa','Kinoshita','Ikeda','Nishida','Kawamura','Harada','Fujita','Miyamoto','Takahashi','Kondo','Ishikawa','Sakamoto'],
+      firstnames: ['Ryo','Sora','Natsu','Haru','Aki','Fuyu','Kaze','Hoshi','Tsuki','Umi','Yama','Kawa','Mori','Hana','Kumo','Niji','Yuki','Ame','Kiri','Shio']
+    }
+  }
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) return JSON.parse(s);
+  } catch(e) {}
+  return { favorites: [] };
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateNames() {
+  const style = document.querySelector('input[name="style"]:checked').value;
+  const gender = document.querySelector('input[name="gender"]:checked').value;
+  const pool = DATA[style][gender] || DATA[style].neutral;
+  const container = document.getElementById('generatedNames');
+
+  const names = [];
+  for (let i = 0; i < 10; i++) {
+    names.push({ full: pick(pool.surnames) + (style==='sengoku' && gender==='female' ? '' : (style === 'cv' ? ' ' : '')) + pick(pool.firstnames), style, gender });
+  }
+
+  container.innerHTML = '';
+  names.forEach((n, i) => {
+    const card = document.createElement('div');
+    card.className = 'name-card bg-white rounded-xl shadow-md p-4 flex items-center justify-between cursor-pointer transition-all duration-200 border-2 border-transparent hover:border-purple-300 pop-in';
+    card.style.animationDelay = `${i * 0.04}s`;
+    card.innerHTML = `
+      <div>
+        <div class="text-xl font-bold text-slate-800">${n.full}</div>
+        <div class="text-xs text-slate-400 mt-0.5">${styleLabel(style)} · ${genderLabel(gender)}</div>
+      </div>
+      <button onclick="addFavorite('${n.full.replace(/'/g,"\\'")}', '${style}', '${gender}')"
+        class="text-2xl hover:scale-125 transition-transform" aria-label="${n.full}をお気に入りに追加">⭐</button>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function styleLabel(s) { return { sengoku:'⚔️戦国', fantasy:'🌟ファンタジー', cv:'💼CV' }[s] || s; }
+function genderLabel(g) { return { male:'♂男性', female:'♀女性', neutral:'⚧中性' }[g] || g; }
+
+function addFavorite(name, style, gender) {
+  if (state.favorites.find(f => f.name === name)) return;
+  state.favorites.push({ name, style, gender, addedAt: new Date().toLocaleString('ja-JP') });
+  saveState();
+  renderFavorites();
+}
+
+function removeFavorite(name) {
+  state.favorites = state.favorites.filter(f => f.name !== name);
+  saveState();
+  renderFavorites();
+}
+
+function clearFavorites() {
+  if (!confirm('お気に入りを全てクリアしますか？')) return;
+  state.favorites = [];
+  saveState();
+  renderFavorites();
+}
+
+function copyFavorites() {
+  const text = state.favorites.map(f => f.name).join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ コピーしました！';
+    setTimeout(() => { btn.textContent = '📋 お気に入りをコピー'; }, 2000);
+  });
+}
+
+function renderFavorites() {
+  const list = document.getElementById('favoritesList');
+  const copyBtn = document.getElementById('copyBtn');
+  if (!state.favorites.length) {
+    list.innerHTML = '<p class="text-slate-400 text-center py-4 text-sm">⭐ ボタンでお気に入りに追加できます</p>';
+    copyBtn.classList.add('hidden');
+    return;
+  }
+  copyBtn.classList.remove('hidden');
+  list.innerHTML = state.favorites.map(f => `
+    <div class="flex items-center gap-3 bg-purple-50 rounded-xl px-4 py-3 border border-purple-100">
+      <span class="font-bold text-purple-800 text-base">${f.name}</span>
+      <span class="text-xs text-purple-400">${styleLabel(f.style)} ${genderLabel(f.gender)}</span>
+      <button onclick="removeFavorite('${f.name.replace(/'/g,"\\'")}') " class="ml-auto text-slate-300 hover:text-red-400 transition text-lg" aria-label="${f.name}を削除">×</button>
+    </div>
+  `).join('');
+}
+
+// Init
+renderFavorites();
+</script>
+</body>
+</html>
